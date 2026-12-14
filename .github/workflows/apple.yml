@@ -3,6 +3,7 @@ name: macOS
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths: ["apple/**", "shared/**", ".github/workflows/apple.yml"]
   pull_request:
     paths: ["apple/**", "shared/**", ".github/workflows/apple.yml"]
@@ -23,3 +24,56 @@ jobs:
         run: make -C apple test
       - name: App do iPhone (simulador)
         run: make -C apple ios
+
+  # Só roda com a variável APPLE_TEAM_ID e os segredos configurados (ver docs/DISTRIBUICAO.md).
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') && vars.APPLE_TEAM_ID != ''
+    needs: test
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Conferir a versão da tag
+        run: |
+          grep -qF "MARKETING_VERSION: \"${GITHUB_REF_NAME#v}\"" apple/project.yml || {
+            echo "::error::A versão em apple/project.yml não é a da tag $GITHUB_REF_NAME"; exit 1; }
+      - name: Instalar o XcodeGen
+        run: brew install xcodegen
+      - name: Importar o certificado Developer ID
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          keychain="$RUNNER_TEMP/assinatura.keychain-db"
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          base64 -d <<<"$P12" > "$RUNNER_TEMP/certificado.p12"
+          security import "$RUNNER_TEMP/certificado.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificado.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          echo "DEVELOPMENT_TEAM = $APPLE_TEAM_ID" > apple/Config/Signing.local.xcconfig
+      - name: Gerar e notarizar o .dmg
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          printf '%s\n' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
+          make -C apple notarize NOTARY_AUTH="--key $RUNNER_TEMP/notary.p8 --key-id $NOTARY_KEY_ID --issuer $NOTARY_ISSUER_ID"
+      - name: Apagar as credenciais
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/notary.p8"
+          security delete-keychain "$RUNNER_TEMP/assinatura.keychain-db" || true
+      - name: Anexar à Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dmg="apple/dist/InfiniTypes-macos-${GITHUB_REF_NAME#v}.dmg"
+          gh release upload "$GITHUB_REF_NAME" "$dmg" --clobber || gh release create "$GITHUB_REF_NAME" "$dmg" --draft --title "$GITHUB_REF_NAME"

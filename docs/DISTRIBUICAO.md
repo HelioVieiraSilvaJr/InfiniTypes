@@ -1,6 +1,6 @@
 # Distribuição do InfiniTypes (macOS)
 
-Os comandos rodam na pasta `apple/` e geram `apple/dist/InfiniTypes-<versão>.dmg`. O app sai universal (Apple Silicon e Intel) e exige macOS 26 ou mais novo.
+Os comandos rodam na pasta `apple/` e geram `apple/dist/InfiniTypes-macos-<versão>.dmg`. O app sai universal (Apple Silicon e Intel) e exige macOS 26 ou mais novo.
 
 | Comando | Assinatura | No outro Mac |
 |---|---|---|
@@ -58,6 +58,26 @@ Se a Apple recusar o envio, o motivo aparece com o comando abaixo, usando o `id`
 ```bash
 xcrun notarytool log <id> --keychain-profile InfiniTypes
 ```
+
+## Notarizar na CI, a cada versão
+
+Opcional. Com a configuração abaixo, enviar uma tag `v<versão>` faz o workflow **macOS** gerar o `.dmg` notarizado e anexá-lo à Release, como rascunho se ela ainda não existir. A tag precisa ter a mesma versão de `MARKETING_VERSION`, em `apple/project.yml`. Sem a variável `APPLE_TEAM_ID`, essa parte é pulada e o `.dmg` sai pelo `make notarize`, no seu Mac.
+
+Os segredos ficam cifrados no GitHub e só chegam ao job da tag. Quem tem permissão de escrita no repositório consegue usá-los, então não os configure num repositório com colaboradores em quem você não confia.
+
+1. No Acesso às Chaves, em **Meus Certificados**, clique com o botão direito em **Developer ID Application**, escolha **Exportar** e salve como `.p12`, com uma senha forte.
+2. Na raiz do projeto, envie os segredos. Os comandos sem arquivo pedem o valor:
+
+   ```bash
+   gh variable set APPLE_TEAM_ID --body "<ID do seu time>"
+   base64 -i <caminho do .p12> | gh secret set DEVELOPER_ID_P12
+   gh secret set DEVELOPER_ID_P12_PASSWORD
+   gh secret set NOTARY_KEY < <caminho do AuthKey_….p8>
+   gh secret set NOTARY_KEY_ID
+   gh secret set NOTARY_ISSUER_ID
+   ```
+
+3. Apague o `.p12` exportado.
 
 ## Instalação pelo terminal (Homebrew e Scoop)
 

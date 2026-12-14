@@ -3,12 +3,15 @@ DERIVED     := build/DerivedData
 APP         := $(DERIVED)/Build/Products/Debug/$(APP_NAME).app
 RELEASE_APP := $(DERIVED)/Build/Products/Release/$(APP_NAME).app
 VERSION     := $(shell sed -nE 's/^ *MARKETING_VERSION: "(.*)"/\1/p' project.yml)
-DMG         := dist/$(APP_NAME)-$(VERSION).dmg
+# O nome que o tap do Homebrew procura em cada Release
+DMG         := dist/$(APP_NAME)-macos-$(VERSION).dmg
 
 # Time da Apple, lido de Config/Signing.local.xcconfig (só para make notarize)
 TEAM_ID        := $(shell sed -nE 's/^ *DEVELOPMENT_TEAM *= *([A-Z0-9]+).*/\1/p' Config/Signing.local.xcconfig 2>/dev/null)
 # Perfil criado com `xcrun notarytool store-credentials` (ver ../docs/DISTRIBUICAO.md)
 NOTARY_PROFILE ?= InfiniTypes
+# Como o notarytool se identifica. A CI troca o perfil pela chave da API, que vem dos segredos do repositório.
+NOTARY_AUTH    ?= --keychain-profile $(NOTARY_PROFILE)
 DEVELOPER_ID    = $(shell security find-identity -v -p codesigning | grep "Developer ID Application" | grep "($(TEAM_ID))" | head -1 | awk '{print $$2}')
 
 .PHONY: project build test run install ios ios-run ios-device release dmg package notarize clean
@@ -93,14 +96,14 @@ package:
 notarize: project
 	@test -n "$(TEAM_ID)" || { echo "Falta o DEVELOPMENT_TEAM em Config/Signing.local.xcconfig (ver ../docs/DISTRIBUICAO.md)."; exit 1; }
 	@test -n "$(DEVELOPER_ID)" || { echo "Falta o certificado \"Developer ID Application\" do time $(TEAM_ID) no Keychain (ver ../docs/DISTRIBUICAO.md)."; exit 1; }
-	@xcrun notarytool history --keychain-profile $(NOTARY_PROFILE) >/dev/null 2>&1 || { echo "Falta o perfil de notarização \"$(NOTARY_PROFILE)\" (ver ../docs/DISTRIBUICAO.md)."; exit 1; }
+	@xcrun notarytool history $(NOTARY_AUTH) >/dev/null || { echo "A Apple não aceitou a credencial de notarização (perfil \"$(NOTARY_PROFILE)\"; ver ../docs/DISTRIBUICAO.md)."; exit 1; }
 	xcodebuild -project $(APP_NAME).xcodeproj -scheme $(APP_NAME) -configuration Release \
 		-destination 'platform=macOS,arch=arm64' -derivedDataPath $(DERIVED) \
 		CODE_SIGN_IDENTITY="Developer ID Application" OTHER_CODE_SIGN_FLAGS=--timestamp -quiet build
 	codesign --verify --strict $(RELEASE_APP)
 	$(MAKE) package
 	codesign --sign "$(DEVELOPER_ID)" --timestamp $(DMG)
-	xcrun notarytool submit $(DMG) --keychain-profile $(NOTARY_PROFILE) --wait
+	xcrun notarytool submit $(DMG) $(NOTARY_AUTH) --wait
 	xcrun stapler staple $(DMG)
 	spctl --assess --type open --context context:primary-signature -vv $(DMG)
 	@echo "Notarizado: $(DMG)"
