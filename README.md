@@ -21,7 +21,7 @@ As regras comuns (detector de segredos, filtro de alucinações, escolha do proj
 
 No Mac e no Windows, dá para instalar e atualizar pelo terminal. Em todas as plataformas, também dá para baixar o pacote na [página de versões](https://github.com/HelioVieiraSilvaJr/InfiniTypes/releases): abra a versão do topo, a mais recente, e procure os arquivos em **Assets**, no fim dela. Você também vai precisar de uma chave da API da Anthropic (veja [Use a sua própria chave da API](#use-a-sua-própria-chave-da-api)).
 
-Os pacotes ainda não passam pela verificação da Apple, da Microsoft nem do Google, por isso o sistema avisa na primeira abertura. Os passos abaixo mostram como liberar.
+No Mac, o app é verificado pela Apple a partir da versão 0.1.2. Os pacotes do Windows e do Android ainda não passam pela verificação da Microsoft nem do Google, por isso o sistema avisa na primeira abertura; os passos abaixo mostram como liberar.
 
 ### Mac (macOS 26, com chip Apple)
 
@@ -39,11 +39,10 @@ Depois, siga do passo 3 em diante. Para atualizar, rode `brew upgrade --cask inf
 
 1. Baixe o `InfiniTypes-macos-<versão>.dmg`.
 2. Abra o `.dmg` e arraste o InfiniTypes para a pasta **Aplicativos**. Se já tiver uma versão anterior, substitua.
-3. Abra o app. O macOS bloqueia, porque o app ainda não é verificado pela Apple.
-4. Vá em **Ajustes → Privacidade e Segurança**, role até o aviso do InfiniTypes e clique em **Abrir Mesmo Assim**.
-5. Quando o app pedir, permita o **Microfone** e a **Acessibilidade**.
-6. Cole a sua chave da API nas **Preferências**, que abrem sozinhas na primeira vez.
-7. Para testar, segure o **⌥ direito**, fale e solte. Na primeira vez, o app baixa o modelo de voz (cerca de 630 MB).
+3. Abra o app e, quando o macOS avisar que ele foi baixado da internet, clique em **Abrir**.
+4. Quando o app pedir, permita o **Microfone** e a **Acessibilidade**.
+5. Cole a sua chave da API nas **Preferências**, que abrem sozinhas na primeira vez.
+6. Para testar, segure o **⌥ direito**, fale e solte. Na primeira vez, o app baixa o modelo de voz (cerca de 630 MB).
 
 O app fica no ícone da barra de menus, no topo da tela.
 
@@ -87,7 +86,8 @@ Não há pacote: o app é instalado pelo Mac, a partir do código (veja [Compila
 ### Problemas comuns
 
 - **Mac: "Conceda as permissões" com o Microfone e a Acessibilidade já ligados.** A permissão de Acessibilidade fica presa à assinatura do app que a recebeu. Em **Ajustes → Privacidade e Segurança → Acessibilidade**, selecione o InfiniTypes, remova com o botão **−** e permita de novo pelo app. Se um build novo for instalado com o app aberto, o app se reabre sozinho no próximo atalho.
-- **Mac: "Não foi possível verificar" ao abrir o app baixado.** Em **Ajustes → Privacidade e Segurança**, clique em **Abrir Mesmo Assim**.
+- **Mac: "Não foi possível verificar" ao abrir o app baixado.** Acontece até a versão 0.1.1. Instale a mais recente ou, em **Ajustes → Privacidade e Segurança**, clique em **Abrir Mesmo Assim**.
+- **Mac: o app pede as permissões de novo depois de atualizar para a 0.1.2.** A assinatura mudou nessa versão. Permita o Microfone e a Acessibilidade mais uma vez; se a Acessibilidade já aparecer ligada, siga o primeiro item desta lista.
 - **Windows: o SmartScreen bloqueia o app.** O app ainda não é assinado: **Mais informações → Executar assim mesmo**.
 - **Android: o teclado InfiniTypes não aparece.** Ative-o em **Configurações → Sistema → Teclado** (o nome do menu muda de fabricante para fabricante), ou pelo botão **Ativar** nos Ajustes do app.
 
@@ -150,7 +150,7 @@ Na primeira abertura, o app pede o **Microfone** e a **Acessibilidade**. Depois,
 
 `make run` é para o desenvolvimento: abre o build da pasta `apple/build/` sem tocar na cópia de /Applications.
 
-Para o macOS manter as permissões de um build para o outro, assine com o seu time da Apple (uma conta gratuita serve): veja [Assinatura em `CONTRIBUTING.md`](CONTRIBUTING.md#assinatura). Para instalar em outro Mac, `make dmg` gera o instalador em `apple/dist/`; no outro Mac, a primeira abertura pede **Ajustes → Privacidade e Segurança → Abrir Mesmo Assim**.
+Para o macOS manter as permissões de um build para o outro, assine com o seu time da Apple (uma conta gratuita serve): veja [Assinatura em `CONTRIBUTING.md`](CONTRIBUTING.md#assinatura). Para instalar em outro Mac, `make dmg` gera o instalador em `apple/dist/`; no outro Mac, a primeira abertura pede **Ajustes → Privacidade e Segurança → Abrir Mesmo Assim**. Para abrir sem esse aviso, use `make notarize` (veja [`docs/DISTRIBUICAO.md`](docs/DISTRIBUICAO.md)).
 
 ### Compilar o app do iPhone
 
